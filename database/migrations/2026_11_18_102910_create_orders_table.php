@@ -19,7 +19,7 @@ return new class extends Migration
             $table->text('notes')->nullable();
             $table->integer('total_price');
             $table->string('payment_proof')->nullable(); // bukti pembayaran
-            $table->enum('status', ['menunggu', 'diproses', 'selesai'])->default('menunggu'); 
+            $table->enum('status', ['menunggu', 'diproses', 'selesai', 'batal'])->default('menunggu'); 
             $table->timestamps();
         });
     }

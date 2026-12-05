@@ -3,10 +3,36 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
+    public function register(Request $request) 
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => 'nullable|string|max:20',
+            'email' => 'required|email|unique:users,email',
+            'password' => 'required|string|min:6|confirmed',
+        ]);
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'phone' => $validated['phone'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => 'pelanggan',
+        ]);
+
+        return response()->json([
+            'message' => 'register berhasil, silahkan login',
+            'user' => $user,
+        ], 201);
+    }
+
+
     public function login(Request $request) {
         $request->validate([
             'email' => 'required|email',
@@ -36,5 +62,54 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'logout berhasil'
         ]); 
+    }
+
+    public function updateProfile(Request $request) {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'phone' => 'nullable|string|max:20',
+            'email' => 'required|email|unique:users,email,' . $user->id,
+        ]);
+
+        $user->update($validated);
+
+        return response()->json([
+            'message' => 'Profil berhasil diperbarui',
+            'user' => $user,
+        ]);
+    }
+
+    public function forgotPassword(Request $request) 
+    {
+        $validated = $request->validate([
+            'email' => 'required|emailexists:users,email',
+            'phone' => 'required|string|max:20',
+            'password' => 'required|string|min:6|confirmed',
+        ], [
+            'email.exists' => 'Email tidak ditemukan di sistem.',
+            'password.confirmed' => 'Konfirmasi password baru tidak cocok',
+            'password.min' => 'Password baru minimal 6 karakter',
+        ]);
+
+        $cleanInputPhone = preg_replace('/\D/', '', $validated['phone']);
+
+        $user = User::where('email', $validated['email'])->first();
+        $cleanUserPhone = preg_replace('/\D/', '', (string) $user->phone);
+
+        if (empty($cleanUserPhone) || $cleanInputPhone !== $cleanUserPhone) {
+            return response()->json([
+                'message' => 'Nomor WhatsApp tidak sesuai dengan email tersebut.',
+            ], 422);
+        }
+
+        $user->update([
+            'password' => Hash::make($validated['password']),
+        ]);
+
+        return response()->json([
+            'message' => 'Password berhasil diubah. Silakan login dengan password baru Anda.',
+        ]);
     }
 }

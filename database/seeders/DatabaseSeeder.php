@@ -20,7 +20,9 @@ class DatabaseSeeder extends Seeder
         User::factory()->create([
             'name' => 'Toko Kue',
             'email' => 'adminkue@gmail.com',
+            'phone' => '081234567890',
             'password' => bcrypt('password'),
+            'role' => 'admin',
         ]);
     }
 }

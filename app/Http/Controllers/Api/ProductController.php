@@ -5,90 +5,99 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 
 class ProductController extends Controller
 {
-    public function index(Request $request) 
+    // Menampilkan seluruh produk
+    public function index(Request $request)
     {
         $query = Product::with('category')->latest();
 
-        if($request->has('category_id') && $request->category_id != '') {
-            $query->where('categori_id', $request->category_id);
+        if ($request->filled('category_id')) {
+            $query->where('category_id', $request->category_id);
         }
 
         return response()->json($query->get());
     }
 
+    // Menambahkan produk baru
     public function store(Request $request)
     {
-        $request->validate([
-            'category_id' => 'required|exists:category_id',
-            'name' => 'required|string|max:225',
+        $validated = $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'is_available' => 'boolean',
+            'status' => 'nullable|in:tersedia,habis',
         ]);
 
         $imagePath = null;
+
         if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store('product', 'public');
+            $imagePath = $request->file('image')->store('products', 'public');
         }
 
         $product = Product::create([
-            'category_id' => $request->category_id,
-            'name' => $request->name,
-            'description' => $request->description,
-            'price' => $request->price,
+            'category_id' => $validated['category_id'],
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'price' => $validated['price'],
             'image' => $imagePath,
-            'is_available' => $request->boolean('is_available', true),
+            'status' => $validated['status'] ?? 'tersedia',
         ]);
 
         return response()->json([
-            'message' => 'kue berhasil ditambahkan',
+            'message' => 'Kue berhasil ditambahkan',
             'data' => $product->load('category'),
         ], 201);
     }
 
+    // Menampilkan detail produk
     public function show(Product $product)
     {
         return response()->json($product->load('category'));
     }
 
+    // Memperbarui produk
     public function update(Request $request, Product $product)
     {
-        $request->validate([
-            'category_id' => 'required|exists:category_id',
-            'name' => 'required|string|max:225',
+        $validated = $request->validate([
+            'category_id' => 'required|exists:categories,id',
+            'name' => 'required|string|max:255',
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'is_available' => 'boolean', 
+            'status' => 'required|in:tersedia,habis',
         ]);
 
         $imagePath = $product->image;
+
         if ($request->hasFile('image')) {
             if ($product->image) {
                 Storage::disk('public')->delete($product->image);
             }
-            $imagePath = $request->file('image')->store('product', 'public');
+
+            $imagePath = $request->file('image')->store('products', 'public');
         }
 
         $product->update([
-            'category_id' => $request->category_id,
-            'name' => $request->name,
-            'description' => $request->validate,
-            'price' => $request->price,
+            'category_id' => $validated['category_id'],
+            'name' => $validated['name'],
+            'description' => $validated['description'] ?? null,
+            'price' => $validated['price'],
             'image' => $imagePath,
-            'is_available'=> $request->boolean('is_available', $product->is_available),
+            'status' => $validated['status'],
         ]);
 
         return response()->json([
-            'message' => 'kue berhasil diperbarui',
+            'message' => 'Kue berhasil diperbarui',
             'data' => $product->load('category'),
         ]);
     }
 
+    // Menghapus produk
     public function destroy(Product $product)
     {
         if ($product->image) {
@@ -97,6 +106,8 @@ class ProductController extends Controller
 
         $product->delete();
 
-        return response()->json(['message' => 'kue berhasil dihapus']);
+        return response()->json([
+            'message' => 'Kue berhasil dihapus',
+        ]);
     }
 }
