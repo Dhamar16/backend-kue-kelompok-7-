@@ -13,7 +13,7 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => 'required|string|max:20',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
         ]);
@@ -23,7 +23,6 @@ class AuthController extends Controller
             'phone' => $validated['phone'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => 'pelanggan',
         ]);
 
         return response()->json([
@@ -45,6 +44,12 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'email atau password salah'
             ], 401);
+        }
+
+        if ($user->is_blocked) {
+            return response()->json([
+                'message' => 'Akun anda sedang diblokir silahkan hubungi admin.',
+            ], 403);
         }
 
         $token = $user->createToken('auth_token')->plainTextToken;
@@ -69,11 +74,19 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => 'required|string|max:20',
             'email' => 'required|email|unique:users,email,' . $user->id,
         ]);
 
+        $phoneChanged = preg_replace('/\D/', '', (string) $user->phone)
+            !== preg_replace('/\D/', '', $validated['phone']); 
+
+
         $user->update($validated);
+
+        if($phoneChanged) {
+            $user->forceFill(['phone_verified_at' => null])->save();
+        }
 
         return response()->json([
             'message' => 'Profil berhasil diperbarui',
@@ -84,7 +97,7 @@ class AuthController extends Controller
     public function forgotPassword(Request $request) 
     {
         $validated = $request->validate([
-            'email' => 'required|emailexists:users,email',
+            'email' => 'required|email|exists:users,email',
             'phone' => 'required|string|max:20',
             'password' => 'required|string|min:6|confirmed',
         ], [
