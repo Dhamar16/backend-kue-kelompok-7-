@@ -6,13 +6,16 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Database\QueryException;
 
 class CategoryController extends Controller
 {
     // Menampilkan seluruh kategori
     public function index()
     {
-        return response()->json(Category::latest()->get());
+        return response()->json(
+            Category::withCount('product')->latest()->get()
+        );
     }
 
     // Menambahkan kategori baru
@@ -53,10 +56,22 @@ class CategoryController extends Controller
     // Menghapus kategori
     public function destroy(Category $category)
     {
-        $category->delete();
+        if ($category->products()->exists()) {
+            return response()->json([
+                'message' => 'Kategori tidak bisa dihapus karena masih pesanan yang harus diselesaikan',
+            ], 422);
+        }
+
+        try {
+            $category->delete();
+        } catch (QueryException $e) {
+            return response()->json([
+                'message' => 'Kategori tidak bisa dihapus kaeran masih terhubung dengan data lain',
+            ], 422);
+        }
 
         return response()->json([
-            'message' => 'Kategori berhasil dihapus',
+            'message' => 'kategori berhasil dihapus',
         ]);
     }
 }
