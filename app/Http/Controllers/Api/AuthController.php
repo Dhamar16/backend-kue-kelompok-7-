@@ -33,7 +33,6 @@ class AuthController extends Controller
         ], 201);
     }
 
-
     public function login(Request $request) {
         $request->validate([
             'email' => 'required|email',
@@ -83,10 +82,9 @@ class AuthController extends Controller
         $phoneChanged = preg_replace('/\D/', '', (string) $user->phone)
             !== preg_replace('/\D/', '', $validated['phone']); 
 
-
         $user->update($validated);
 
-        if($phoneChanged) {
+        if ($phoneChanged) {
             $user->forceFill(['phone_verified_at' => null])->save();
         }
 
@@ -183,6 +181,8 @@ class AuthController extends Controller
             ], 403);
         }
 
+        $user->forceFill(['last_seen_at' => now()])->saveQuietly();
+
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
@@ -190,7 +190,5 @@ class AuthController extends Controller
             'token' => $token,
             'user' => $user,
         ]);
-
-        $user->forceFi;;(['last_seen_at' => now()])->saveQueitly();
     }
 }
