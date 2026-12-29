@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -13,7 +15,7 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => 'required|string|max:20',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:6|confirmed',
         ]);
@@ -23,7 +25,6 @@ class AuthController extends Controller
             'phone' => $validated['phone'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => 'pelanggan',
         ]);
 
         return response()->json([
@@ -45,6 +46,12 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'email atau password salah'
             ], 401);
+        }
+
+        if ($user->is_blocked) {
+            return response()->json([
+                'message' => 'Akun anda sedang diblokir silahkan hubungi admin.',
+            ], 403);
         }
 
         $token = $user->createToken('auth_token')->plainTextToken;
@@ -69,11 +76,19 @@ class AuthController extends Controller
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'phone' => 'nullable|string|max:20',
+            'phone' => 'required|string|max:20',
             'email' => 'required|email|unique:users,email,' . $user->id,
         ]);
 
+        $phoneChanged = preg_replace('/\D/', '', (string) $user->phone)
+            !== preg_replace('/\D/', '', $validated['phone']); 
+
+
         $user->update($validated);
+
+        if($phoneChanged) {
+            $user->forceFill(['phone_verified_at' => null])->save();
+        }
 
         return response()->json([
             'message' => 'Profil berhasil diperbarui',
@@ -84,7 +99,7 @@ class AuthController extends Controller
     public function forgotPassword(Request $request) 
     {
         $validated = $request->validate([
-            'email' => 'required|emailexists:users,email',
+            'email' => 'required|email|exists:users,email',
             'phone' => 'required|string|max:20',
             'password' => 'required|string|min:6|confirmed',
         ], [
@@ -111,5 +126,71 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Password berhasil diubah. Silakan login dengan password baru Anda.',
         ]);
+    }
+
+    public function googleLogin(Request $request)
+    {
+        $request->validate([
+            'credential' => 'required|string',
+        ]);
+
+        // Verifikasi ID token ke server Google
+        $response = Http::get('https://oauth2.googleapis.com/tokeninfo', [
+            'id_token' => $request->credential,
+        ]);
+
+        if (!$response->ok()) {
+            return response()->json([
+                'message' => 'Token google tidak valid',
+            ], 401);
+        }
+
+        $googleUser = $response->json();
+
+        // Memastikan token benar-benar untuk aplikasi ini
+        $expectedClientId = config('services.google.client_id');
+        if (($googleUser['aud'] ?? null) !== $expectedClientId) {
+            return response()->json([
+                'message' => 'Client ID Google tidak sesuai',
+            ], 401);
+        }
+
+        if (($googleUser['email_verified'] ?? false) !== 'true' && ($googleUser['email_verified'] ?? false) !== true) {
+            return response()->json([
+                'message' => 'Email Google belum terverifikasi',
+            ], 401);
+        }
+
+        $email = $googleUser['email'];
+        $name = $googleUser['name'] ?? explode('@', $email)[0];
+
+        $user = User::where('email', $email)->first();
+
+        // Kalau belum terdaftar, otomatis buat akun baru sebagai 'user'
+        if (!$user) {
+            $user = new User([
+                'name' => $name,
+                'email' => $email,
+                'password' => Hash::make(Str::random(24)),
+                'phone' => null,
+            ]);
+            $user->forceFill(['role' => 'user'])->save();
+        }
+
+        if ($user->is_blocked) {
+            return response()->json([
+                'message' => 'Akun anda sedang diblokir silahkan hubungi admin.',
+            ], 403);
+        }
+
+        $token = $user->createToken('auth_token')->plainTextToken;
+
+        return response()->json([
+            'message' => 'berhasil login',
+            'token' => $token,
+            'user' => $user,
+        ]);
+
+        $user->forceFi;;(['last_seen_at' => now()])->saveQueitly();
     }
 }

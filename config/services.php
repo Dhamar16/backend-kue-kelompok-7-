@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'fonnte' => [
+        'token' => env('FONNTE_TOKEN'),
+        'admin_whatsapp' => env('ADMIN_WHATSAPP')
+    ],
+
+    'google' => [
+    'client_id' => env('GOOGLE_CLIENT_ID'),
+    ],
+
 ];
