@@ -17,7 +17,16 @@ class Order extends Model
         'notes',
         'total_price',
         'payment_proof',
-        'status'
+        'cancelled_by',
+        'cancel_reason',
+        'payment_method',
+        'payment_scheme',
+        'payment_status',
+        'dp_amount',
+        'reamaining_amount',
+        'settlement_method',
+        'settlement_proof',
+        'status',
     ];
 
     protected function casts() : array

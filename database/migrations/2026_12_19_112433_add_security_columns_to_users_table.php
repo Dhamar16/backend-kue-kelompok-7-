@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             $table-> timestamp('phone_verified_at')->nullable()->after('phone');
-            $table->boolean('is_locked')->default(false)->after('role');
+            $table->boolean('is_blocked')->default(false)->after('role');
         });
     }
 

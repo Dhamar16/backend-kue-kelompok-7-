@@ -21,7 +21,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
-            'phone_verified_at' => 'datatime',
+            'phone_verified_at' => 'datetime',
+            'last_seen_at' => 'datatime',
             'is_blocked' => 'boolean',
             'password' => 'hashed',
         ];

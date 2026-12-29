@@ -14,7 +14,7 @@ class CategoryController extends Controller
     public function index()
     {
         return response()->json(
-            Category::withCount('product')->latest()->get()
+            Category::withCount('products')->latest()->get()
         );
     }
 
